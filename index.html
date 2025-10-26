@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eve-Eye</title>
+  <style>
+    :root {
+      --button-bg: #4CAF50;
+      --button-hover: #45A049;
+      --button-active: #388E3C;
+      --button-focus: #2E7D32;
+    }
+    body {
+      background-color: #f0f0f0;
+      font-family: 'Arial', sans-serif;
+      text-align: center;
+      padding-top: 50px;
+    }
+    #robot {
+      width: 220px;
+      height: 260px;
+        background-color: #2e7d32; /* deep green */
+      border-radius: 20px;
+      margin: auto;
+      box-shadow: 0 0 18px rgba(106,27,154,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1.2em;
+      transition: background-color 0.18s, box-shadow 0.18s;
+    }
+    #robot.flash {
+        background-color: #66bb6a; /* lighter green flash */
+      box-shadow: 0 0 24px rgba(156,39,176,0.35);
+    }
+      /* Vertical label inside robot - rotated for physical match */
+      .robot-label {
+        display: inline-block;
+        /* standard horizontal label */
+        writing-mode: horizontal-tb;
+        text-orientation: mixed;
+        font-size: 1.05rem;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+        line-height: 1;
+        transform: none;
+      }
+    /* UI circular buttons (main controls) — larger for physical robot */
+    button.ui-btn {
+      margin-top: 12px;
+      width: 76px;
+      height: 76px;
+      padding: 0;
+      font-size: 0.95rem;
+      border-radius: 50%; /* circle */
+      background-color: var(--button-bg);
+      border: none;
+      color: white;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    button.ui-btn:hover { background-color: var(--button-hover); }
+    button.ui-btn:active { background-color: var(--button-active); transform: translateY(1px); }
+    button.ui-btn:focus { outline: 3px solid var(--button-focus); }
+    /* listening state for speech button */
+    button.ui-btn.listening { box-shadow: 0 0 0 6px rgba(76,175,80,0.14); transform: translateY(0) scale(0.985); }
+  /* Icon + label inside circular buttons */
+  button.ui-btn { flex-direction: column; gap: 2px; }
+  button.ui-btn .icon { font-size: 1.4rem; line-height: 1; }
+  button.ui-btn .icon svg { width: 22px; height: 22px; fill: white; }
+  button.ui-btn .lbl { font-size: 0.65rem; line-height: 1; }
+  /* Controls container tweak */
+  .controls { margin-top: 14px; }
+  .controls button.ui-btn:active { transform: translateY(2px) scale(0.985); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .controls button.ui-btn:focus { outline: 3px solid rgba(106,27,154,0.25); }
+  /* Help button red */
+  .help-btn { background-color: #e53935; }
+  .help-btn:hover { background-color: #d32f2f; }
+  /* Ensure #hulp is red even if classes change */
+  #hulp { background-color: #e53935; }
+  #hulp:hover { background-color: #d32f2f; }
+  #hulp:active { background-color: #c62828; }
+  #hulp:focus { outline: 3px solid rgba(229,57,53,0.25); }
+  /* Settings button dark blue (target by id only) */
+  #instellingen { background-color: #0d47a1; }
+  #instellingen:hover { background-color: #0b3a86; }
+  #instellingen:active { background-color: #083066; }
+  #instellingen:focus { outline: 3px solid rgba(13,71,161,0.25); }
+  /* Medicijnen button: red with white icon/text */
+  #medicijnen { background-color: #b71c1c; color: #fff; }
+  #medicijnen .icon svg { fill: #fff; }
+  #medicijnen:hover { background-color: #a31616; }
+  #medicijnen:active { background-color: #7f1414; }
+  #medicijnen:focus { outline: 3px solid rgba(183,28,28,0.25); }
+  /* Gezelschap (Hi) button: light blue with darker hover */
+  #gezelschap { background-color: #81d4fa; color: #fff; }
+  #gezelschap .icon svg { fill: #fff; }
+  #gezelschap:hover { background-color: #4fc3f7; }
+  #gezelschap:active { background-color: #29b6f6; }
+  #gezelschap:focus { outline: 3px solid rgba(33,150,243,0.25); }
+    /* Make robot focus visible */
+    #robot:focus { outline: 3px solid var(--button-focus); }
+  </style>
+</head>
+<body>
+
+  <h1>Eve-Eye</h1>
+  <div id="robot" role="button" tabindex="0" aria-pressed="false"><span class="robot-label">Raak mij aan</span></div>
+  <div id="live" aria-live="polite" aria-atomic="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;"> </div>
+  <!-- Controls: only the four physical icons are visible (Hulp, Instellingen, Medicijnen, Gezelschap) -->
+  <div class="controls" role="group" aria-label="Robot bediening" style="display:flex;gap:18px;justify-content:center;margin-top:18px;">
+    <button id="hulp" class="ui-btn help-btn" aria-pressed="false" title="Hulp" aria-label="Hulpmodus aan of uit zetten"><span class="icon"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></span><span class="lbl">Hulp</span></button>
+  <button id="instellingen" class="ui-btn" title="Instellingen" aria-label="Open instellingen"><span class="icon"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19.4 12.9c.04-.3.06-.6.06-.9s-.02-.6-.06-.9l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.38-.3-.6-.22l-2.49 1c-.52-.4-1.08-.73-1.69-1l-.38-2.65C13.46 2.18 13.27 2 13.04 2h-4.08c-.23 0-.42.18-.45.41L8.13 5.1c-.61.27-1.17.6-1.69 1L3.95 5.1c-.22-.09-.48 0-.6.22l-2 3.46c-.12.22-.07.49.12.64L4.6 11.1c-.04.3-.06.6-.06.9s.02.6.06.9L1.49 14.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.38.3.6.22l2.49-1c.52.4 1.08.73 1.69 1l.38 2.65c.03.23.22.41.45.41h4.08c.23 0 .42-.18.45-.41l.38-2.65c.61-.27 1.17-.6 1.69-1l2.49 1c.22.09.48 0 .6-.22l2-3.46c.12-.22.07-.49-.12-.64L19.4 12.9zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5S10.07 8.5 12 8.5s3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/></svg></span><span class="lbl">Inst</span></button>
+    <button id="medicijnen" class="ui-btn" title="Medicijnen" aria-label="Medicijnen herinneringen"><span class="icon"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M21 9c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v6c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V9zm-8 3H7v-2h6v2z"/></svg></span><span class="lbl">Medic</span></button>
+    <button id="gezelschap" class="ui-btn" title="Gezelschap" aria-label="Vraag gezelschap"><span class="icon"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span><span class="lbl">Hi!</span></button>
+  </div>
+  <p id="status">Status: uit</p>
+  <p id="hulpStatus">Hulp: uit</p>
+
+  <!-- Medicijnen panel -->
+  <div id="medPanel" style="display:none; padding:10px; border:1px solid #ccc; margin-top:10px; background:#fff;">
+    <h2>Medicijnen</h2>
+    <label>Naam: <input id="medNaam" type="text"></label>
+    <label>Tijd (HH:MM): <input id="medTijd" type="time"></label>
+    <button id="addMed">Voeg toe</button>
+    <ul id="medList"></ul>
+    <button id="closeMed">Sluit</button>
+  </div>
+
+  <!-- Instellingen panel -->
+  <div id="settingsPanel" style="display:none; padding:10px; border:1px solid #ccc; margin-top:10px; background:#fff;">
+    <h2>Instellingen</h2>
+    <label>Spreeksnelheid: <input id="speechRate" type="range" min="0.5" max="1.5" step="0.1"></label>
+    <label>Spreektoon: <input id="speechPitch" type="range" min="0.5" max="2" step="0.1"></label>
+    <button id="saveSettings">Opslaan</button>
+    <button id="closeSettings">Sluit</button>
+  </div>
+
+  <script>
+  const robot = document.getElementById('robot');
+  const status = document.getElementById('status');
+
+    let actief = false;
+    let hulpActief = false;
+    let hulpInterval = null;
+    let laatsteTik = 0;
+    const tikDrempel = 15;
+
+    const waarschuwingen = [
+      'Let op: obstakel voor je.',
+      'Let op: traptreden.',
+      'Let op: open deur links.',
+      'Let op: verkeer in de buurt.',
+      'Let op: laaghangend object.'
+    ];
+
+    // Activation is via touching/clicking the robot (robot click handler below)
+
+    const hulpKnop = document.getElementById('hulp');
+    const hulpStatus = document.getElementById('hulpStatus');
+    const gezelschapKnop = document.getElementById('gezelschap');
+
+    hulpKnop.addEventListener('click', toggleHulp);
+    hulpKnop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleHulp(); } });
+    gezelschapKnop.addEventListener('click', () => { spreek('Hallo! Ik ben je robotvriendje. Hoe gaat het vandaag?'); });
+
+    function spreekPriority(tekst) {
+      // Cancel any current speech and speak immediately with emphasis
+      window.speechSynthesis.cancel();
+      const spraak = new SpeechSynthesisUtterance(tekst);
+      spraak.lang = 'nl-NL';
+      spraak.rate = 1.05;
+      spraak.pitch = 1.1;
+      window.speechSynthesis.speak(spraak);
+      const live = document.getElementById('live'); if (live) live.textContent = tekst;
+    }
+
+    function toggleHulp() {
+      hulpActief = !hulpActief;
+      hulpKnop.setAttribute('aria-pressed', hulpActief ? 'true' : 'false');
+      hulpKnop.textContent = hulpActief ? 'Hulp aan' : 'Hulp uit';
+      hulpStatus.textContent = 'Hulp: ' + (hulpActief ? 'aan' : 'uit');
+      if (hulpActief) {
+        spreekPriority('Hulpmodus is actief. Ik zal regelmatig waarschuwingen geven.');
+        // Periodic warnings every 12 seconds
+        hulpInterval = setInterval(waarschuw, 12000);
+      } else {
+        spreekPriority('Hulpmodus uit.');
+        if (hulpInterval) { clearInterval(hulpInterval); hulpInterval = null; }
+      }
+    }
+
+    function waarschuw() {
+      // Choose a random warning or a short sequence
+      const tekst = waarschuwingen[Math.floor(Math.random() * waarschuwingen.length)];
+      // Prepend a short attention phrase
+      spreek('Waarschuwing: ' + tekst);
+    }
+
+    // --- Medicijnen (medication reminders) ---
+    const medKnop = document.getElementById('medicijnen');
+    const medPanel = document.getElementById('medPanel');
+    const addMed = document.getElementById('addMed');
+    const medList = document.getElementById('medList');
+    const closeMed = document.getElementById('closeMed');
+    const medNaam = document.getElementById('medNaam');
+    const medTijd = document.getElementById('medTijd');
+
+    medKnop.addEventListener('click', () => { medPanel.style.display = medPanel.style.display === 'none' ? 'block' : 'none'; renderMeds(); });
+    closeMed.addEventListener('click', () => medPanel.style.display = 'none');
+
+    function getMeds() {
+      return JSON.parse(localStorage.getItem('eve_meds') || '[]');
+    }
+    function saveMeds(m) { localStorage.setItem('eve_meds', JSON.stringify(m)); }
+
+    function renderMeds() {
+      medList.innerHTML = '';
+      const meds = getMeds();
+      meds.forEach((m, i) => {
+        const li = document.createElement('li');
+        li.textContent = m.time + ' - ' + m.name;
+        const del = document.createElement('button'); del.textContent = 'Verwijder'; del.addEventListener('click', () => { meds.splice(i,1); saveMeds(meds); renderMeds(); });
+        li.appendChild(del);
+        medList.appendChild(li);
+      });
+    }
+
+    addMed.addEventListener('click', () => {
+      const name = medNaam.value.trim();
+      const time = medTijd.value;
+      if (!name || !time) { spreek('Vul naam en tijd in.'); return; }
+      const meds = getMeds(); meds.push({ name, time }); saveMeds(meds); medNaam.value=''; medTijd.value=''; renderMeds(); spreek('Medicijn toegevoegd: ' + name + ' om ' + time);
+    });
+
+    // Periodic check for meds (every 30s)
+    setInterval(() => {
+      const now = new Date();
+      const hhmm = now.toTimeString().slice(0,5);
+      const meds = getMeds();
+      meds.forEach(m => {
+        // Trigger if times match current minute
+        if (m.time === hhmm) {
+          spreek('Herinnering: tijd voor uw medicijn ' + m.name);
+        }
+      });
+    }, 30000);
+
+    // --- Instellingen (settings) ---
+    const settingsBtn = document.getElementById('instellingen');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const speechRate = document.getElementById('speechRate');
+    const speechPitch = document.getElementById('speechPitch');
+    const saveSettings = document.getElementById('saveSettings');
+    const closeSettings = document.getElementById('closeSettings');
+
+    settingsBtn.addEventListener('click', () => { settingsPanel.style.display = settingsPanel.style.display === 'none' ? 'block' : 'none'; loadSettings(); });
+    closeSettings.addEventListener('click', () => settingsPanel.style.display = 'none');
+
+    function loadSettings() {
+      const s = JSON.parse(localStorage.getItem('eve_settings') || '{}');
+      speechRate.value = s.rate || 1;
+      speechPitch.value = s.pitch || 1;
+    }
+    function saveSettingsFn() {
+      const s = { rate: parseFloat(speechRate.value), pitch: parseFloat(speechPitch.value) };
+      localStorage.setItem('eve_settings', JSON.stringify(s));
+      spreek('Instellingen opgeslagen');
+    }
+    saveSettings.addEventListener('click', saveSettingsFn);
+
+    // Apply settings when speaking
+    const originalSpreek = spreek;
+    function spreek(tekst) {
+      const s = JSON.parse(localStorage.getItem('eve_settings') || '{}');
+      const spraak = new SpeechSynthesisUtterance(tekst);
+      spraak.lang = 'nl-NL';
+      spraak.rate = s.rate || 1;
+      spraak.pitch = s.pitch || 1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(spraak);
+      const live = document.getElementById('live'); if (live) live.textContent = tekst;
+    }
+
+    // Motion sensor (mobile) fallback
+    if (window.DeviceMotionEvent) {
+      window.addEventListener('devicemotion', event => {
+        if (!actief) return;
+        const a = event.accelerationIncludingGravity;
+        const kracht = Math.sqrt(a.x*a.x + a.y*a.y + a.z*a.z);
+        const nu = Date.now();
+        if (kracht > tikDrempel && (nu - laatsteTik > 800)) {
+          laatsteTik = nu;
+          reageer();
+        }
+      });
+    } else {
+      // no motion sensor — keep silent, but allow click/tap fallback
+      console.log("Geen bewegingssensor beschikbaar; click/tap werkt als fallback.");
+    }
+
+    // Click/tap & keyboard fallback for desktop and touch devices
+    robot.addEventListener('click', () => {
+      handleActivateAndReact();
+    });
+    robot.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleActivateAndReact();
+      }
+    });
+
+    function handleActivateAndReact() {
+      if (!actief) {
+        actief = true;
+        robot.setAttribute('aria-pressed', 'true');
+        status.textContent = 'Status: aan';
+        spreek("Eve-Eye is nu aan. Raak me aan voor een verrassing!");
+      }
+      reageer();
+    }
+
+    function reageer() {
+      robot.classList.add('flash');
+      setTimeout(() => robot.classList.remove('flash'), 300);
+
+      const zinnen = [
+        "Hallo ben je er weer?",
+  "Wat fijn dat je er bent",
+        "Je bent mijn favoriete mens!",
+        "Wat kan ik voor je doen",
+        "Wat gezellig!"
+      ];
+      const tekst = zinnen[Math.floor(Math.random() * zinnen.length)];
+      spreek(tekst);
+    }
+
+    function spreek(tekst) {
+      const spraak = new SpeechSynthesisUtterance(tekst);
+      spraak.lang = 'nl-NL';
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(spraak);
+      // Update aria-live region for screen readers
+      const live = document.getElementById('live');
+      if (live) {
+        live.textContent = tekst;
+      }
+    }
+
+    // Focus styling for keyboard users
+    robot.addEventListener('focus', () => robot.style.outline = '3px solid #ffca5f');
+    robot.addEventListener('blur', () => robot.style.outline = 'none');
+
+    // --- Spraakherkenning toevoegen ---
+    window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if ('SpeechRecognition' in window) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'nl-NL';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      const luisterenBtn = document.createElement('button');
+      luisterenBtn.textContent = '🎙️ Praat met Eve';
+      luisterenBtn.className = 'ui-btn';
+      // small debug label to show last recognized transcript
+      const transcriptDebug = document.createElement('div');
+      transcriptDebug.id = 'transcriptDebug';
+      transcriptDebug.style.fontSize = '0.85rem';
+      transcriptDebug.style.marginTop = '8px';
+      transcriptDebug.style.color = '#333';
+      transcriptDebug.setAttribute('aria-live', 'polite');
+      // Prefer to add the button near the other controls if possible
+      const controlsEl = document.querySelector('.controls');
+      if (controlsEl) {
+        controlsEl.appendChild(luisterenBtn);
+        controlsEl.appendChild(transcriptDebug);
+      } else {
+        document.body.appendChild(luisterenBtn);
+        document.body.appendChild(transcriptDebug);
+      }
+
+      luisterenBtn.addEventListener('click', () => {
+        spreek("Ik luister naar je...");
+        recognition.start();
+      });
+
+      recognition.onresult = (event) => {
+        // Prefer the best (first) result
+        const raw = event.results[0][0].transcript || '';
+        const transcript = raw.toLowerCase().trim();
+        console.log("Gebruiker zei:", transcript, event.results[0][0]);
+        // show debug transcript on UI
+        if (typeof transcriptDebug !== 'undefined' && transcriptDebug) transcriptDebug.textContent = 'Laatste gehoorde tekst: ' + transcript;
+
+        // Match longer / specific phrases first to avoid short-word collisions
+        if (transcript.includes('hoe gaat het') || transcript.includes('hoe gaat het met')) {
+          spreek("Met mij gaat het prima! Met jou?");
+        } else if (transcript.includes('tijd') || transcript.includes('hoe laat')) {
+          const nu = new Date();
+          spreek(`Het is nu ${nu.getHours()} uur en ${nu.getMinutes()} minuten.`);
+        } else if (
+          transcript.includes('zullen wij naar buiten') ||
+          transcript.includes('zullen we naar buiten') ||
+          transcript.includes('gaan we naar buiten') ||
+          transcript.includes('naar buiten gaan')
+        ) {
+          spreek('Prima! Maar vergeet je jas niet, het kan koud zijn.');
+        } else if (transcript.includes('uit') || transcript.includes('slaap') || transcript.includes('stop')) {
+          actief = false;
+          spreek("Ik ga even slapen. Tot later!");
+        } else if (transcript.includes('hallo') || transcript.includes('dag')) {
+          // fallback friendly greeting
+          spreek("Hallo daar! Hoe gaat het met je?");
+        } else {
+          spreek("Sorry, dat heb ik niet goed begrepen.");
+        }
+      };
+
+      recognition.onerror = (e) => {
+        console.error('Spraakfout:', e);
+        // Map common error codes to friendly messages
+        let bericht = 'Er ging iets mis met het luisteren.';
+        if (e && e.error) {
+          switch (e.error) {
+            case 'no-speech':
+              bericht = 'Geen spraak gedetecteerd. Probeer iets harder te spreken.';
+              break;
+            case 'audio-capture':
+            case 'not-allowed':
+            case 'service-not-allowed':
+              bericht = 'Microfoon niet beschikbaar of toestemming geweigerd. Controleer je microfooninstellingen.';
+              break;
+            case 'network':
+              bericht = 'Netwerkfout tijdens spraakherkenning.';
+              break;
+            default:
+              bericht = 'Fout tijdens spraakherkenning: ' + e.error;
+              break;
+          }
+        } else if (e && e.message) {
+          bericht = e.message;
+        }
+        spreek(bericht);
+        // reset UI state
+        if (luisterenBtn) {
+          luisterenBtn.textContent = '🎙️ Praat met Eve';
+          luisterenBtn.classList.remove('listening');
+        }
+      };
+
+      // Visual / UX event handlers
+      recognition.onstart = () => {
+        if (luisterenBtn) {
+          luisterenBtn.textContent = '⏺️ Luisteren...';
+          luisterenBtn.classList.add('listening');
+        }
+      };
+
+      recognition.onspeechend = () => {
+        // stop listening once speech ends (non-continuous mode)
+        try { recognition.stop(); } catch (err) { /* ignore */ }
+      };
+
+      recognition.onend = () => {
+        if (luisterenBtn) {
+          luisterenBtn.textContent = '🎙️ Praat met Eve';
+          luisterenBtn.classList.remove('listening');
+        }
+      };
+
+      recognition.onnomatch = () => {
+        spreek('Ik kon je niet goed verstaan, probeer het nog eens.');
+      };
+    } else {
+      spreek("Spraakherkenning wordt niet ondersteund in deze browser.");
+    }
+  </script>
+
+</body>
+</html>
